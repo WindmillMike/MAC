@@ -1,0 +1,81 @@
+enable
+configure terminal
+no ip domain-lookup
+hostname Sw6
+no cdp run
+service password-encryption
+enable secret ciscosecpa55
+enable password ciscoenapa55
+banner motd *Joi, la ora 12:00, va avea loc o sedinta in departamentul I.T.*
+line console 0
+password ciscoconpa55
+login
+logging synchronous
+exec-timeout 15 15
+exit
+line vty 0 15
+password ciscovtypa55
+login
+logging synchronous
+exec-timeout 10 10
+end
+write
+clock set hh:mm:ss DD Month YYYY
+configure terminal
+ip domain-name info.ro
+username Admin01 privilege 15 secret Admin01pa55
+line vty 0 15
+transport input ssh
+login local
+exit
+
+crypto key generate rsa
+ 2048
+ 
+ip ssh version 2
+logging host 192.168.0.110
+service timestamps log datetime msec
+service timestamps debug datetime msec
+vlan 10
+name INFORMATICA
+exit
+vlan 99
+name MANAGEMENT
+exit
+vlan 20
+name MATEMATICA
+exit
+vlan 30
+name CTI
+exit
+interface vlan 99
+ip address 192.168.0.106 255.255.255.240
+no shutdown 
+exit
+
+interface range g0/1-2
+shutdown
+exit
+
+interface range FastEthernet0/1-2
+switchport mode trunk
+switchport trunk native vlan 99
+switchport trunk allowed vlan 10,20,30,99
+no shutdown
+exit
+
+interface range FastEthernet0/3-24
+switchport mode access
+switchport access vlan 30
+switchport port-security                  
+switchport port-security maximum 2
+switchport port-security mac-address sticky
+switchport port-security violation shutdown
+spanning-tree portfast
+spanning-tree bpduguard enable
+no shutdown
+exit
+
+ip default-gateway 192.168.0.97
+end
+write

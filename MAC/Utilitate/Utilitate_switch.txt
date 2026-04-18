@@ -1,0 +1,4 @@
+Primeste pachete(frame-uri) si le redirectioneaza catre destinatia corecta
+ - conecteaza cabluri
+ - invata adrese MAC in CAM(content addressible memory) care se reseteaza mereu la boot sau se uita peste 5 min(default) daca nu se mai trimite nimic
+ - trimite mai departe data prin forward daca stie adresa mac sau flood daca nu o stie

@@ -1,0 +1,5 @@
+Routerul face conexiunea de Layer 3(cea cu Ip-uri) si ajuta la customizare avansata si securitate
+
+ - un pachet(frame) contine adresele de MAC pentru a stii sa ajunga la router si IP pentru a ajunge in alte retele
+ - el nu are un tabel de rutare pe MAC ca al switch-ului ci pe IP-uri
+ - este poarta intre networkuri ca cele de voce de ex

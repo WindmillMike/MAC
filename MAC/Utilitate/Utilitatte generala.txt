@@ -1,0 +1,16 @@
+pentru ip helper-address: va fi mereu adresa serverului dhcp si se pune doar pe interfata apropiata de useri, nu pe serial-uri
+Nu se pune pe routerul serverului
+
+daca folosesti ip route si ai
+R1(CTI) - R2(SERVER) 10.0.0.0/30
+R1 = 10.0.0.1 (network = 192.168.10.0 255.255.255.0)    ip route 192.168.40.0 255.255.255.0 10.0.0.2
+R2 = 10.0.0.2 (network = 192.168.40.0 255.255.255.0)    ip route 192.168.10.0 255.255.255.0 10.0.0.1
+
+pentru ospf 1 definesti intrarea si iesirea (adica g0/0 si serial-ul) si il definesti cu wildcard 0.0.0.255
+
+pentru rip faci:
+router rip
+ version 2
+ network 10.0.0.0 (iesire, serial 0/0/0)
+ network 192.168.10.0 (intrare, g0/0)
+

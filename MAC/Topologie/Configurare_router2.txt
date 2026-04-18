@@ -1,0 +1,79 @@
+Switch>enable 
+Switch#configure terminal 
+Switch(config)#no ip domain-lookup 
+Switch(config)#hostname SwNUME 
+SwNUME(config)#no cdp run 
+SwNUME(config)#service password-encryption 
+SwNUME(config)#enable secret ciscosecpa55 !! parola de dupa enable 
+SwNUME(config)#enable password ciscoenapa55 
+SwNUME(config)#banner motd #Joi, la ora 12:00, va avea loc o sedinta in departamentul I.T.# 
+SwNUME(config)#line console 0 
+SwNUME(config-line)#password ciscoconpa55 !! parola de dinainte de enable 
+SwNUME(config-line)#login 
+SwNUME(config-line)#logging synchronous 
+SwNUME(config-line)#exec-timeout 15 15 
+SwNUME(config-line)#exit 
+SwNUME(config)#line vty 0 15 
+SwNUME(config-line)#password ciscovtypa55 
+SwNUME(config-line)#login 
+SwNUME(config-line)#logging synchronous 
+SwNUME(config-line)#exec-timeout 10 10 
+SwNUME(config-line)#end 
+SwNUME#copy running-config startup-config !! Enter la urmatorul pas 
+SwNUME#clock set hh:mm:ss DD Month YYYY 
+SwNUME#configure terminal 
+SwNUME(config)#ip domain-name info.ro 
+SwNUME(config)#username Admin01 privilege 15 secret Admin01pa55 
+SwNUME(config)#line vty 0 15 
+SwNUME(config-line)#transport input ssh 
+SwNUME(config-line)#login local 
+SwNUME(config-line)#exit 
+SwNUME(config)#crypto key generate rsa !! 2048 la urmatorul pas 
+SwNUME(config)#ip ssh version 2 
+SwNUME(config)#logging host DNS.DNS.DNS.DNS conform I.4 de la Implementare 
+SwNUME(config)#service timestamps log datetime msec 
+SwNUME(config)#service timestamps debug datetime msec 
+vlan 10
+name Nume
+exit
+vlan 77 (Management)
+name Nume
+exit
+vlan...
+name ...
+exit
+
+interface vlan 77
+ip address X.X.X.X SM.SM.SM.SM #Adresa IP a switchului
+no shutdown 
+exit
+
+
+
+ip default-gateway X.X.X.X # unde X e ultima adresa pe care o vei folosi drept adresa virtuala pentru DGW
+
+interface range fastethernet0/1 - 3 #In cazul asta pe astea le-am ales
+    channel-group 1 mode active   ! Activeaza EtherChannel cu protocolul LACP
+    no shutdown
+exit
+
+interface Port-Channel 1
+    switchport mode trunk
+    switchport trunk native vlan 77  ! asta e tot pentru ethernet channel
+    switchport trunk allowed vlan 10,20,30,77
+    no shutdown
+exit
+
+
+interface GigabitEthernet0/1, FastEthernet0/4   ! pui interfetele care se conecteaza cu alte switchuri si routere
+    switchport mode trunk
+    switchport trunk native vlan 77
+    switchport trunk allowed vlan 10,20,30,77
+    no shutdown
+exit
+
+
+SwNUME(config)#ip default-gateway DGW.DGW.DGW.DGW conform I.3 de la Implementare 
+SwNUME(config)#end 
+SwNUME#copy running-config startup-config !! Enter la urmatorul pas 
+SwNUME#exit 

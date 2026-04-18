@@ -1,0 +1,8 @@
+Wireless access point
+
+Comunica pachete(frames) wireless pe 2.4 sau 5 ghz
+
+ - se transmite prin frecvente radio (2.4 sau 5 ghz) # 2.4 are raza mai lunga si penetrarea mai buna dar e mai slaba ca putere de transmitere
+ - WAP nu este collision domain(fiecare lane e separat) ca la switch. Functioneaza pe channeluri care sunt share-uite si doar o persoana le poate folosi odata
+ - cu cat mai multe persoane sunt pe un channel cu atat puterea de transmitere e mai mica pentru ca da pe rand acces la fiecare persoana conectata
+ - nu are aceeasi banda precum un switch
