@@ -1,0 +1,43 @@
+en
+conf t
+no ip domain-look
+no cdp run
+service password-encryption
+login block-for 60 attempts 5 within 60
+security passwords min-length 8
+banner motd *c*
+banner login *c*
+enable password ciscoenapa55
+enable secret ciscosecpa55
+line console 0
+password ciscoconpa55
+login
+logging synchronous
+exec-timeout 20 10
+exit
+line vty 0 15
+password ciscovtypa55
+login
+logging synchronous
+exec-timeout 20 10
+end
+clock set 4:17:00 18 Apr 2026
+write
+conf t
+username Admin01 privilege 15 secret Admin01pa55
+ip domain name ensa.ro
+line vty 0 15
+transport input ssh
+login local
+exit
+
+ip ssh version 2
+logging host 192.168.30.254
+service timestamps log datetime msec
+service timestamps debug datetime msec
+interface range g0/0-2
+shutdown
+exit
+interface serial 0/1/1
+shutdown
+exit

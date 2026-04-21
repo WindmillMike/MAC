@@ -1,0 +1,137 @@
+pentru ip helper-address: va fi mereu adresa serverului dhcp si se pune doar pe interfata apropiata de useri, nu pe serial-uri
+Nu se pune pe routerul serverului
+
+
+
+daca folosesti ip route si ai
+R1(CTI) - R2(SERVER) 10.0.0.0/30
+R1 = 10.0.0.1 (network = 192.168.10.0 255.255.255.0)    ip route 192.168.40.0 255.255.255.0 10.0.0.2
+R2 = 10.0.0.2 (network = 192.168.40.0 255.255.255.0)    ip route 192.168.10.0 255.255.255.0 10.0.0.1
+exemplu concret:
+Daca am 
+192.168.10.0 CTI      | Toate sunt conectate intre ele, CTI - INFO pe 10.1.1.0, CTI - SERVER pe 10.3.3.0 si INFO - SERVER 10.2.2.0
+192.168.20.0 INFO
+192.168.30.0 SERVER
+Pe router-ul sa zicem INFO o sa pun 
+ip route 192.168.10.0 255.255.255.0 10.1.1.2 (10.1.1.2 e ip-ul routerului CTI pe serial)
+ip route 192.168.30.0 255.255.255.0 10.2.2.2 (10.1.1.2 e ip-ul routerului SERVER pe serial)
+Pe router-ul sa zicem SERVER o sa pun 
+ip route 192.168.10.0 255.255.255.0 10.3.3.2 (10.1.1.2 e ip-ul routerului CTI pe serial)
+ip route 192.168.20.0 255.255.255.0 10.2.2.1 (10.2.2.1 e ip-ul routerului INFO pe serial)
+
+Daca am un router intre ele, sa zicem ISP
+le pun toate retelele si pentru toate retelele pun legatura catre ISP pe serial
+
+
+
+pentru ospf 1 definesti intrarea si iesirea (adica g0/0 si serial-ul) si il definesti cu wildcard 0.0.0.255
+router ospf 1
+router-id 1.1.1.1
+network 192.168.10.0 0.0.0.255 area 0 (folosesti wildcard mask si asta e reteaua de interior)
+network 10.1.1.0 0.0.0.3 area 0 (asta e reteaua de exterior)
+(le pui pe toate de interior si exterior)
+
+
+
+pentru rip faci:
+router rip
+ version 2
+ network 10.0.0.0 (iesire, serial 0/0/0)
+ network 192.168.10.0 (intrare, g0/0)
+(le pui pe toate de interior si exterior)
+
+
+
+NAT-area:
+nat-area se face pentru ca nu poti comunica cu adrese private pe net
+In general retelele mici au doar o adresa publica si fiecare host foloseste adresa aia publica dar pe porturi diferite
+Adica daca tu ai 2 Pc-uri un switch si un router si ai 209.165.200.224 ca adresa ip
+hostul 1 sa zicem ca da request pe portul 5000
+host 2 pe 5001
+sw pe 5002
+Poti in cazul asta aloca un port special unui ip local de ex: server pe 192.168.30.254 ii poti da 209.165.200.224:80 si :443 mereu pentru tcp si https
+
+Retelele mari au un pool de adrese
+Fiecare adresa functioneaza la fel ca la retelele mici, se fac request-uri de pe prima adresa publica pe care o detii pana se termina toate 65000 de porturi si dupa se trece la urmatoarea adresa publica.
+De preferat serverele sa aiba adresa lor publica speciala
+
+Dar cum se poate ca doar un echipament sa ocupe un ip intreg????
+Nu il ocupa, se pot hosta mai multe servere pe acelasi IP deoarece in request-urile WEB de tip GET ceva.com el trimite si numele(ceva.com) ca sa stie la ce server de pe adresa aia IP te referi
+
+Exemple:
+Pas 1: definesti interfetele inside si outside 
+Daca se comunica inside -inside nu se translateaza
+orice care e outside - inside si invers se translateaza cu adresele publice valabile
+
+interface s0/0/0
+ ip nat inside
+
+int s0/0/1
+ ip nat inside
+
+int s0/1/0
+ ip nat outside
+
+Pas 2: Se defineste ACL-ul userilor care "ies in lume"
+access-list 1 permit 192.168.10.0 0.0.0.255 (CTI1)
+access-list 1 permit 192.168.11.0 0.0.0.255 (CTI2)
+access-list 1 permit 192.168.20.0 0.0.0.255 (INFO)
+
+Pas 3: Definirea ip pool-ului (daca ai)
+ip nat pool CEVA 209.165.200.226 209.165.200.245 netmask 255.255.255.224
+
+Pas 4: Definirea overload-ului (chestia cu porturile)
+ip nat inside source list 1 pool CEVA overload
+
+Pas 5: Simularea DNS
+ip nat outside source static 192.168.30.254 209.165.200.254
+
+
+
+Cloud-ul:
+Se fac conexiunile pe o retea mai mare de ex.
+192.168.10.0 CTI     - 10.1.1.1/24 serial 0(cloud)
+192.168.20.0 INFO    - 10.1.1.3/24 serial 1
+209.165.200.224	ISP  - 10.1.1.2/24 serial 2
+
+In cloud mergi la config 
+serial0: DLCI(DataLink Connection Identifier) dai un ID ex. 102 Name CTI
+serial1: DLCI 103 Name INFO
+serial 2: DLCI 201 ISP-CTI
+	  DLCI 202 ISP-INFO
+
+mergi la Frame Relay
+legi Serial0-Serial2
+     Serial1-Serial2
+eventual Serial0-Serial1 daca vrei ca CTI si INFO sa comunice direct prin frame relay, nu prin ISP
+
+Acum mergi pe fiecare router care se leaga la Frame Relay si
+interface s0/0/0
+ encapsulation frame-relay
+ ip address 10.1.1.1 255.255.255.0
+ ip ospf network broadcast
+ ip ospf priority 0
+ frame-relay map ip 10.1.1.2 (pui ip-ul catre R-ISP) 102 broadcast (102 e id-ul pus pentru legatura CTI - ISP)
+ frame-relay map ip 10.1.1.3 (pui ip-ul catre R-ISP) 102 broadcast (102 e id-ul pus pentru legatura CTI - ISP)
+ no shutdown
+
+interface s0/0/0
+ encapsulation frame-relay
+ ip address 10.1.1.1 255.255.255.0
+ ip ospf network broadcast
+ ip ospf priority 0
+ frame-relay map ip 10.1.1.2 (pui ip-ul catre R-ISP) 103 broadcast (103 e id-ul pus pentru legatura INFO - ISP)
+ frame-relay map ip 10.1.1.1 (pui ip-ul catre R-ISP) 103 broadcast (103 e id-ul pus pentru legatura INFO - ISP)
+ no shutdown
+
+in R-ISP
+interface s0/0/0
+ encapsulation frame-relay
+ ip address 10.1.1.2 255.255.255.0
+ ip ospf network broadcast
+ ip ospf priority 255
+ frame-relay map ip 10.1.1.1 (ip pentru CTI) 201 (201 e id-ul pus pentru legatura ISP - CTI) broadcast
+ frame-relay map ip 10.1.1.3 (ip pentru INFO) 202 (202 e id-ul pus pentru legatura ISP - INFO) broadcast
+ no shutdown
+
+acum pui ospf normal pe fiecare router

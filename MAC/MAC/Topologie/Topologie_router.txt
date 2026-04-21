@@ -1,0 +1,255 @@
+! -------------------------
+! Basic hardening & global
+! -------------------------
+no ip domain-lookup
+no ip http server
+no ip http secure-server
+no ip bootp server
+no service tcp-small-servers
+no service udp-small-servers
+no ip finger
+hostname RNUME
+enable password <ENCRYPTED_ENABLE_PASSWORD>
+enable secret <ENCRYPTED_ENABLE_SECRET>
+
+! Banners
+banner login *Accesul persoanelor neautorizate este strict interzis!*
+banner motd *Joi, la ora 12:00, va avea loc o sedinta in departamentul I.T.*
+
+service password-encryption
+security passwords min-length 14
+block login-for 60 attempts 5 within 5
+
+! AAA local + authorization + accounting
+aaa new-model
+aaa authentication login LOCAL_AUTH local
+aaa authorization exec LOCAL_AUTH local
+aaa accounting exec default start-stop group tacacs+ local
+aaa session-id common
+tacacs server [NumeServer]
+ address host [IP-ul Serverului AAA]
+ key [Cheia Secreta]
+
+! Authentification
+! Authorization
+! Accounting
+
+username Admin01 privilege 15 secret 0 Admin01pa55
+
+! -------------------------
+! Lines (VTY/Console)
+! -------------------------
+line con 0
+ exec-timeout 10 0
+ logging synchronous
+ login authentication LOCAL_AUTH
+ transport input none
+!
+
+line vty 0 4
+ access-class ACL-MGMT-IN in
+ exec-timeout 10 0
+ transport input ssh
+ login authentication LOCAL_AUTH
+ logging synchronous
+!
+
+line vty 5 15
+ transport input none
+!
+
+
+
+! System logging / time / ntp
+service timestamps log datetime msec localtime show-timezone
+service timestamps debug datetime msec localtime show-timezone
+
+logging buffered 16384 informational ! Se face logging pe RAM, aloci 16384 de coteti si alegi informational pentru informati normale
+logging trap warnings ! logging trap activeaza loggingul pe server si warnings este nivelul minim de severitate necesar ca sa fie stocat
+logging host X.X.X.X        ! IP syslog server (replace)
+ntp server X.X.X.X source Gigabit0/0 prefer ! Aici pui serverul cel mai apropiat, daca ai doar unul central il pui doar pe ala
+! ntp server X.X.X.X source Gigabit0/0 ! Aici pui serverul central ca in cazul in care serverul intern da fail sa isi ia timpul de la cel central
+ntp authenticate
+ntp authentication-key 1 md5 [cheie_secretă]
+ntp trusted-key 1
+ntp access-group peer ADMIN_NET   ! Aici definesti grupul de useri care au accesul sa vada timpul din routerul respectiv
+
+! NTP = network time protocol ; Se foloseste la a sincroniza timpul de la un server si nu cu clock set
+
+
+
+! DNS domain and SSH
+ip domain-name info.ro
+crypto key generate rsa modulus 3072
+ip ssh time-out 60
+ip ssh authentication-retries 5 ! De cate ori poti reincerca inainte ca ssh sa fie inchis
+ip ssh version 2
+
+
+
+! Control Plane Protection (CoPP) - basic example
+!   Ajuta la evitarea atacurilor DoS si protejeaza procesorul
+class-map match-any CP-SSH  ! Creeaza o clasa logica numita CP-SSH
+ match access-group name ACL-SSH  ! permite accesul la ssh doar persoanelor din ACL-SSH. Daca vrei sa ai un ACL care contine si administratorii la toata reteaua si userii doar din acea retea trebuie sa faci un acl separat cu ip-urile lor
+
+policy-map COPP-CTRL-PLANE ! Creeaza o politica principala de control a traficului
+ class CP-SSH  ! Aplica reguli specific SSH-ului
+  police 8000 2000 conform-action transmit exceed-action drop ! La ssh trebuie sa fie intre 8000 si 2000 de bps, daca e intre il trimite la cpu, daca nu ii da drop
+ class class-default 
+  police 20000 4000 conform-action transmit exceed-action drop
+
+control-plane ! Intra in planul de control al CPU
+ service-policy input COPP-CTRL-PLANE ! Aplica polita de intrare COPP-CTRL-PLANE
+
+
+
+
+! CEF and other forwarding optimizations
+ip cef ! Implementeaza cisco express forwarding care e cea mai rapida si stabila tehnologie de comutare a pachetelor
+no ip proxy-arp ! Nu lasi routerul sa raspunda cu adresa lui MAC la request-uri din alte subretele
+
+
+! -------------------------
+! Management plane network
+! -------------------------
+! Create a management interface (if device supports SVI / Mgmt0 use that)
+
+interface GigabitEthernet0/1
+ description Management to ADMIN_NET
+ ip address X.X.X.X 255.255.255.0   
+ ip access-group ACL-MGMT-IN in  ! Este strict pentru user, doar anumite ip-uri pot face chestiile definite in ACL
+ no shutdown
+
+! If device has dedicated mgmt interface (Mgmt0) prefer that:
+ interface Management0/0 
+  ip address 192.168.100.2 255.255.255.0
+  no shutdown
+! Daca nu ai adresa de management 
+
+ interface Loopback0/0
+  ip address X.X.X.X 255.255.255.255 ! Pui o adresa care nu e folosita de nimeni altcineva si e doar pentru management si TREBUIE PUSA IN OSPF 
+
+
+
+! -------------------------
+! OSPF (with key-chain example)
+! -------------------------
+router ospf 1
+ router-id X.X.X.X(ip-ul de management)
+ passive-interface default
+ no passive-interface GigabitEthernet0/0
+ network X.X.X.X(ip-ul de management) 0.0.0.0 area 0   ! loopback example - change as needed
+ network X.X.X.X 0.0.0.0 area 0   ! pui IP si subnet de la o zona pe care o vrei
+ auto-cost reference-bandwidth 10000  ! ajuta la diferentierea intre rute, care e mai rapida
+!
+
+! Key chain for OSPF MD5 authentication (safer than embedding keys on interface)
+key chain OSPF_KEYS
+ key 10
+  key-string <OSPF_MD5_KEY>
+  accept-lifetime 00:00:00 2099 12:31 23:59
+  send-lifetime   00:00:00 2099 12:31 23:59
+!
+
+
+
+! -------------------------
+! Interfaces example
+! -------------------------
+interface GigabitEthernet0/0
+ description Legatura cu ramura NUME
+ ip address X.X.X.X Y.Y.Y.Y
+ ip helper-address X.X.X.X
+ ip ospf 1 area 0
+ ip verify unicast source reachable-via rx allow-default   ! uRPF loose mode
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ no shutdown
+!
+
+interface Serial0/0/0
+ description Legatura cu RCELALALTNUME
+ ip address X.X.X.X 255.255.255.252
+ ip ospf 1 area 0
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 <OSPF_MD5_KEY>
+ ip verify unicast source reachable-via rx ! verifica daca adresa de la care a primit pachetul e tot adresa prin care ar pleca daca el ar trimite un pachet
+ no shutdown
+!
+
+interface GigabitEthernet0/2
+ description Unused - shut down administratively
+ shutdown
+!
+
+! -------------------------
+! SNMPv3 (secure)
+! -------------------------
+! Create view/group/user for SNMPv3
+snmp-server view SNMPv3_VIEW iso included   # Defineste ce parti din baza de date pot fi vazute in filtrul SNMPv3_VIEW
+snmp-server group SNMPV3GROUP v3 priv read SNMPv3_VIEW    # Defineste ce grup poate vedea  si le da dreptul de citire
+! create user with auth sha and priv aes 256  
+snmp-server user SNMPADMIN SNMPV3GROUP v3 auth sha <AUTH-PASS> priv aes-256 <PRIV-PASS>  #creaza SNMPADMIN la SNMPV3GROUP
+! disable SNMP v1/2c
+no snmp-server community public
+no snmp-server community private
+
+# Simple network management protocol
+
+! -------------------------
+! DHCP server (if needed)
+! -------------------------
+ip dhcp excluded-address X.X.X.X X.X.X.X
+ip dhcp pool LAN_POOL
+ network DFW.DFW.DFW.DFW SNM.SNM.SNM.SNM
+ default-router IPR.IPR.IPR.IPR
+ dns-server X.X.X.X
+ lease 7
+!
+
+! -------------------------
+! ACLs (management & anti-spoofing)
+! -------------------------
+! Allow SSH, SNMPv3, NTP, syslog from admin network only
+ip access-list standard ACL-MGMT-IN
+ permit 192.168.100.0 0.0.0.255
+!
+
+ip access-list extended ACL-SSH
+ permit tcp 192.168.100.0 0.0.0.255 any eq 22
+!
+
+ip access-list extended ACL-MGMT-FILTER
+ remark allow management to router services
+ permit tcp 192.168.100.0 0.0.0.255 any eq 22    ! SSH
+ permit udp 192.168.100.0 0.0.0.255 any eq 161  ! SNMP
+ permit udp 192.168.100.0 0.0.0.255 any eq 162  ! SNMP TRAP
+ permit udp 192.168.100.0 0.0.0.255 any eq ntp
+ permit udp 192.168.100.0 0.0.0.255 host X.X.X.X eq syslog
+ deny ip any any
+!
+
+! Apply mgmt ACL inbound on management interface
+interface GigabitEthernet0/1
+ ip access-group ACL-MGMT-FILTER in
+!
+
+! Anti-spoofing: block bogon prefixes (example - fill with your prefixes or use uRPF)
+ip cef accounting
+! Unicast RPF already set per-interface above
+
+! -------------------------
+! Logging and save
+! -------------------------
+logging host X.X.X.X transport udp port 514
+archive
+ log config
+  logging enable
+  notify syslog
+  hidekeys
+!
+
+! Save
+end
+write memory
